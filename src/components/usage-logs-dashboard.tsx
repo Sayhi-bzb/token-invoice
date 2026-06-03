@@ -12,6 +12,8 @@ import {
   ChartTooltip as RechartsChartTooltip,
   type ChartConfig,
 } from "@/components/ui/chart"
+import { faOpenai } from "@fortawesome/free-brands-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
   Area,
   AreaChart as RechartsAreaChart,
@@ -162,8 +164,17 @@ export function UsageLogsDashboard() {
     <main className="min-h-svh bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-7 bg-background px-6 py-8 sm:px-10 lg:px-14">
         <header className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-          <h1 className="truncate font-semibold text-2xl tracking-normal">
-            Usage Billing Statement
+          <h1 className="flex min-w-0 items-center gap-3">
+            <FontAwesomeIcon
+              className="shrink-0 text-[40px] text-foreground leading-none"
+              icon={faOpenai}
+            />
+            <span className="truncate font-semibold text-3xl leading-none tracking-normal">
+              OpenAI
+            </span>
+            <span className="sr-only">
+              Usage Billing Statement
+            </span>
           </h1>
           <div className="grid gap-2 text-left sm:text-right">
             <StatementMeta
@@ -179,16 +190,24 @@ export function UsageLogsDashboard() {
           </section>
         ) : null}
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            label="Amount Due"
-            value={currencyFormatter.format(summary.totalCost)}
-          />
-          <MetricCard
+        <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid content-start gap-2">
+            <div className="text-muted-foreground text-xs">Bill To</div>
+            <div className="font-medium text-sm">h3nryh3</div>
+            <div className="text-muted-foreground text-sm">
+              hi@h3nryh3.com
+            </div>
+          </div>
+
+          <InvoiceSummary summary={summary} />
+        </section>
+
+        <section className="grid gap-4 sm:grid-cols-2">
+          <SecondaryMetric
             label="Token Usage"
             value={compactFormatter.format(summary.totalTokens)}
           />
-          <MetricCard
+          <SecondaryMetric
             label="Requests"
             value={numberFormatter.format(summary.requestCount)}
           />
@@ -229,7 +248,60 @@ export function UsageLogsDashboard() {
   )
 }
 
-function MetricCard({
+function InvoiceSummary({ summary }: { summary: Summary }) {
+  const credits = 0
+  const tax = 0
+  const amountDue = summary.totalCost - credits + tax
+
+  return (
+    <div className="grid gap-2">
+      <InvoiceLine
+        label="Usage Charges"
+        value={currencyFormatter.format(summary.totalCost)}
+      />
+      <InvoiceLine label="Credits Applied" value={currencyFormatter.format(credits)} />
+      <InvoiceLine label="Tax" value={currencyFormatter.format(tax)} />
+      <InvoiceLine
+        label="Amount Due"
+        strong
+        value={currencyFormatter.format(amountDue)}
+      />
+    </div>
+  )
+}
+
+function InvoiceLine({
+  label,
+  strong = false,
+  value,
+}: {
+  label: string
+  strong?: boolean
+  value: string
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <div
+        className={
+          strong ? "font-medium text-sm" : "text-muted-foreground text-sm"
+        }
+      >
+        {label}
+      </div>
+      <div
+        className={
+          strong
+            ? "font-semibold text-xl tabular-nums"
+            : "font-medium text-sm tabular-nums"
+        }
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
+function SecondaryMetric({
   label,
   value,
 }: {
@@ -286,7 +358,6 @@ function PieBreakdown({ data }: { data: PieItem[] }) {
         >
           {data.map((_, index) => (
             <PieSlice
-              animate={false}
               hoverEffect="grow"
               index={index}
               key={index}
@@ -373,25 +444,34 @@ function TokenMixArea({ data }: { data: TokenTrendPoint[] }) {
             cursor={false}
           />
           <Area
+            animationBegin={0}
+            animationDuration={900}
             dataKey="cacheRead"
             fill="var(--color-cache-read)"
             fillOpacity={0.16}
+            isAnimationActive
             stackId="tokens"
             stroke="var(--color-cache-read)"
             type="natural"
           />
           <Area
+            animationBegin={120}
+            animationDuration={900}
             dataKey="output"
             fill="var(--color-output)"
             fillOpacity={0.28}
+            isAnimationActive
             stackId="tokens"
             stroke="var(--color-output)"
             type="natural"
           />
           <Area
+            animationBegin={240}
+            animationDuration={900}
             dataKey="input"
             fill="var(--color-input)"
             fillOpacity={0.4}
+            isAnimationActive
             stackId="tokens"
             stroke="var(--color-input)"
             type="natural"
@@ -552,7 +632,7 @@ function getBillingPeriod(rows: UsageLogRow[]): BillingPeriod {
 
   const endDate = new Date(latestTimestamp)
   const startDate = new Date(latestTimestamp)
-  startDate.setDate(startDate.getDate() - 30)
+  startDate.setDate(startDate.getDate() - 31)
 
   return {
     periodLabel: `${dateFormatter.format(startDate)} - ${dateFormatter.format(endDate)}`,
@@ -569,7 +649,7 @@ function getProjectedUsageRows(rows: UsageLogRow[]): UsageLogRow[] {
   const sortedDates = Array.from(realDates).sort()
   const endDate = parseDateKey(sortedDates[sortedDates.length - 1])
   const startDate = new Date(endDate)
-  startDate.setDate(startDate.getDate() - 30)
+  startDate.setDate(startDate.getDate() - 31)
   const segmentAverages = getProjectionSegmentAverages(datedRows)
   const allSegmentAverages = getAllSegmentAverages(segmentAverages)
   const projectedRows: UsageLogRow[] = []
@@ -852,7 +932,7 @@ function getTokenTrendData(rows: UsageLogRow[]): TokenTrendPoint[] {
 
   const endDate = parseDateKey(realPoints[realPoints.length - 1].date)
   const startDate = new Date(endDate)
-  startDate.setDate(startDate.getDate() - 30)
+  startDate.setDate(startDate.getDate() - 31)
   const weekdayAverages = getWeekdayTokenAverages(realPoints)
   const fallbackAverage = getAverageTokenPoint(realPoints)
   const firstRealDate = parseDateKey(realPoints[0].date)
